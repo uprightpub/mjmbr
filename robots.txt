@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mjmbr.my/sitemap.xml
