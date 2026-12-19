@@ -16,7 +16,7 @@
       const catalog=await cat.json();
       list.replaceChildren();
       if(data.updated)list.append(make('p','Updated '+data.updated,'ranking-caption'));
-      for(const [id,count] of ids.filter(([id])=>catalog[id]).slice(0,10)){
+      for(const [id,count] of ids.filter(([id])=>catalog[id]).slice(0,6)){
         const r=catalog[id], path='article/view/'+id+'/', item=make('article','','article-list-item');
         const h=make('h3');h.append(link(r.title,path));item.append(h,make('div',r.authors.join('; ')+' · '+r.date+' · '+count.toLocaleString('en')+' views','article-byline'));
         const details=make('details');details.append(make('summary','Abstract'));for(const p of r.abstract)details.append(make('p',p));
