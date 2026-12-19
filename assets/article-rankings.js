@@ -61,6 +61,10 @@
     for(const t of tabs){const active=t===tab;t.setAttribute('aria-selected',active);t.tabIndex=active?0:-1;document.getElementById(t.getAttribute('aria-controls')).hidden=!active;}
     if(focus)tab.focus();if(tab.id==='articles-tab-viewed')loadViews();
   }
+  function showRecent(){if(location.hash==='#articles' && tabs.length)select(tabs.find(t=>t.id==='articles-tab-recent'));}
+  window.addEventListener('hashchange',showRecent);
+  document.querySelectorAll('a[href="#articles"]').forEach(a=>a.addEventListener('click',()=>{const recent=tabs.find(t=>t.id==='articles-tab-recent');if(recent)select(recent);}));
+  showRecent();
   tabs.forEach((tab,i)=>{
     tab.addEventListener('click',()=>select(tab));
     tab.addEventListener('keydown',e=>{let n;if(e.key==='ArrowRight')n=(i+1)%tabs.length;else if(e.key==='ArrowLeft')n=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=tabs.length-1;else return;e.preventDefault();select(tabs[n],true);});
