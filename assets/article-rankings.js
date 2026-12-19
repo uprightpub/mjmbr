@@ -3,13 +3,45 @@
   let loaded = false;
   const make = (tag, text, cls) => { const n = document.createElement(tag); if(text) n.textContent=text; if(cls)n.className=cls; return n; };
   const link = (label, href) => {const a=make('a',label);a.href=href;return a;};
+  const viewsEndpoint = 'https://script.google.com/macros/s/AKfycbw2Hu7HuDaTa2vmi8H7oSl1CoGTxrYHc7EX8hiISpGVV9eToBMrKrf2DTl97k95gJgMVA/exec';
+  function validSnapshot(data, baseline) {
+    return data && /^\d{4}-\d{2}-\d{2}$/.test(data.updated) &&
+      data.updated >= baseline.updated && data.counts &&
+      Object.entries(baseline.counts).every(([id,count]) => Number.isSafeInteger(data.counts[id]) && data.counts[id] >= count);
+  }
+  async function latestViews(baseline) {
+    try {
+      const response = await fetch(viewsEndpoint, {credentials:'omit', signal:AbortSignal.timeout(6500)});
+      if(response.ok) {
+        const data=await response.json();
+        if(validSnapshot(data,baseline)) return data;
+      }
+    } catch(e) { /* A fixed-callback fallback supports cross-origin redirects. */ }
+    return await new Promise(resolve => {
+      const script=document.createElement('script');
+      let timer;
+      function finish(data) {
+        clearTimeout(timer);
+        script.remove();
+        delete window.MJMBRReceiveViews;
+        resolve(validSnapshot(data,baseline) ? data : baseline);
+      }
+      window.MJMBRReceiveViews=finish;
+      script.src=viewsEndpoint+'?format=jsonp';
+      script.async=true;
+      script.onerror=()=>finish(null);
+      timer=setTimeout(()=>finish(null),6500);
+      document.head.append(script);
+    });
+  }
   async function loadViews() {
     if(loaded)return; loaded=true;
     const list=document.getElementById('viewed-list');
     try {
       const res=await fetch('assets/abstract-views.json',{cache:'no-cache'});
       if(!res.ok)throw Error();
-      const data=await res.json();
+      const baseline=await res.json();
+      const data=await latestViews(baseline);
       const ids=Object.entries(data.counts||{}).filter(([id,count])=>/^\d+$/.test(id)&&Number.isSafeInteger(count)&&count>0).sort((a,b)=>b[1]-a[1]);
       if(!ids.length)return;
       const cat=await fetch('assets/article-catalog.json');if(!cat.ok)throw Error();
