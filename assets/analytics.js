@@ -7,8 +7,13 @@
   function gtag(){window.dataLayer.push(arguments);}
   window.gtag = gtag;
   gtag('js', new Date());
+  const legacyId = document.querySelector('meta[name="mjmbr-legacy-article-id"]')?.content;
+  const actualLocation = location.origin + location.pathname;
+  const legacyPath = (host === 'uprightpub.github.io' ? '/mjmbr/' : '/') + 'article/view/' + legacyId + '/';
+  // Keep the historical abstract-page aggregation key until the external reporting collector migrates.
   gtag('config', 'G-X3SQSE2G10', {
-    page_location: location.origin + location.pathname
+    page_location: legacyId ? location.origin + legacyPath : actualLocation,
+    ...(legacyId ? {article_id: legacyId, article_url: actualLocation} : {})
   });
   const script = document.createElement('script');
   script.async = true;

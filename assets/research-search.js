@@ -6,7 +6,7 @@
   const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
   const entries = items.map(node => {
     const href = node.querySelector('h3 a').getAttribute('href');
-    const id = href.match(/\/article\/view\/(\d+)\//)?.[1];
+    const id = node.querySelector('h3 a').dataset.articleId;
     return {node,id,text:normalize(node.textContent)};
   });
   let catalog = {};
