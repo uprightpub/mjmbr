@@ -1,0 +1,106 @@
+name: Notify IndexNow
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '**/index.html'
+      - 'sitemap.xml'
+      - '.github/workflows/indexnow.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mjmbr-indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Wait for Pages deployment and notify IndexNow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, time, urllib.request, urllib.parse, urllib.error, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          host = "mjmbr.my"
+          base = "https://" + host
+          key = "390ea77ed33c446e9569cf42be1e96ef"
+          key_url = base + "/" + key + ".txt"
+          sitemap_url = base + "/sitemap.xml"
+          workflow = ".github/workflows/indexnow.yml"
+
+          def urls_from_xml(data):
+              root = ET.fromstring(data)
+              urls = {node.text.strip() for node in root.findall("{*}url/{*}loc") if node.text}
+              if not urls or any(urllib.parse.urlparse(u).scheme != "https" or urllib.parse.urlparse(u).netloc != host for u in urls):
+                  raise ValueError("Invalid sitemap URL set")
+              return urls
+
+          current = urls_from_xml(Path("sitemap.xml").read_bytes())
+          before = os.environ.get("BEFORE", "")
+          if os.environ.get("EVENT") == "workflow_dispatch" or not before or set(before) == {"0"}:
+              selected = current
+          else:
+              changed = subprocess.check_output(["git", "diff", "--name-only", before, "HEAD"], text=True).splitlines()
+              if workflow in changed:
+                  selected = current
+              else:
+                  try:
+                      previous = urls_from_xml(subprocess.check_output(["git", "show", before + ":sitemap.xml"]))
+                  except (subprocess.CalledProcessError, ValueError, ET.ParseError):
+                      previous = set()
+                  changed_urls = {base + "/" + p[:-len("index.html")] for p in changed if p == "index.html" or p.endswith("/index.html")}
+                  selected = (changed_urls & (current | previous)) | (current - previous) | (previous - current)
+
+          if not selected:
+              print("No canonical URLs changed.")
+              raise SystemExit(0)
+
+          def read(url, headers=None):
+              req = urllib.request.Request(url, headers=headers or {"User-Agent": "MJMBR-IndexNow/1.0"})
+              with urllib.request.urlopen(req, timeout=30) as res:
+                  return res.read()
+
+          # Confirm the GitHub Pages deployment for this exact commit has completed.
+          api = "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/actions/runs?head_sha=" + os.environ["GITHUB_SHA"] + "&per_page=50"
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "MJMBR-IndexNow/1.0"}
+          for attempt in range(36):
+              try:
+                  runs = json.loads(read(api, headers))["workflow_runs"]
+                  deployed = any(r["name"] == "pages build and deployment" and r["status"] == "completed" and r["conclusion"] == "success" for r in runs)
+                  if deployed and read(key_url).decode().strip() == key and urls_from_xml(read(sitemap_url)) == current:
+                      break
+              except (OSError, ValueError, KeyError, ET.ParseError) as error:
+                  print("Waiting for live deployment:", type(error).__name__)
+              time.sleep(15)
+          else:
+              raise SystemExit("The expected Pages deployment or verification file was not confirmed; no URLs submitted.")
+
+          selected = sorted(selected)
+          for i in range(0, len(selected), 10000):
+              batch = selected[i:i+10000]
+              body = json.dumps({"host": host, "key": key, "keyLocation": key_url, "urlList": batch}).encode("utf-8")
+              request = urllib.request.Request("https://api.indexnow.org/indexnow", data=body, headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": "MJMBR-IndexNow/1.0"}, method="POST")
+              try:
+                  with urllib.request.urlopen(request, timeout=60) as response:
+                      print("IndexNow HTTP", response.status, "- URLs submitted:", len(batch))
+                      if response.status not in (200, 202):
+                          raise SystemExit("Unexpected IndexNow response")
+              except urllib.error.HTTPError as error:
+                  raise SystemExit("IndexNow rejected submission: HTTP " + str(error.code))
+          PY
