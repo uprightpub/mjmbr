@@ -41,3 +41,22 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(note?.classList.contains('footnote'))note.textContent='Continue to secure checkout to verify payment. The PDF is delivered after successful payment in the same browser.';
  }catch{/* Retain the existing editorial request link on failure. */}
 });
+
+
+// Shared publishing administration link; preserve the existing footer markup and styles.
+(() => {
+  const addAdminLink = () => {
+    const footer = document.querySelector('footer');
+    if (!footer || footer.querySelector('a[href="https://admin.wartasaya.com/"]')) return;
+    const column = [...footer.querySelectorAll(".journal-footer-grid > section")].find(el => el.querySelector('h3')?.textContent.trim() === "Explore MJMBR");
+    if (!column) return;
+    const link = document.createElement('a');
+    link.href = 'https://admin.wartasaya.com/';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Admin Login';
+    column.append(document.createElement('br'), link);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addAdminLink, {once:true});
+  else addAdminLink();
+})();
