@@ -20,3 +20,24 @@
   script.src = 'https://www.googletagmanager.com/gtag/js?id=G-X3SQSE2G10';
   document.head.append(script);
 })();
+
+// Commercial PDF checkout is opt-in only, after editorial rights clearance.
+document.addEventListener('DOMContentLoaded',async()=>{
+ const host=location.hostname;
+ if(!(host==='mjmbr.my'||host==='www.mjmbr.my'||(host==='uprightpub.github.io'&&location.pathname.startsWith('/mjmbr/'))))return;
+ const id=document.querySelector('meta[name="mjmbr-legacy-article-id"]')?.content;
+ if(!/^[1-9]\d*$/.test(id||''))return;
+ const base=host==='uprightpub.github.io'?'/mjmbr/':'/';
+ try{
+  const res=await fetch(base+'assets/paid-pdf-articles.json',{cache:'no-cache'});
+  if(!res.ok)return;
+  const allowed=await res.json();
+  if(!Array.isArray(allowed)||!allowed.some(x=>String(x)===id))return;
+  const link=[...document.querySelectorAll('a.button')].find(a=>a.textContent.trim()==='Request PDF'&&a.getAttribute('href')?.startsWith('mailto:editor@mjmbr.my'));
+  if(!link)return;
+  link.href='https://warta-checkout-live.abcreorg.workers.dev/checkout?sku=article-'+encodeURIComponent(id);
+  link.textContent='Download PDF (MYR 15.00)';
+  const note=link.parentElement.querySelector('.footnote')||link.nextElementSibling;
+  if(note?.classList.contains('footnote'))note.textContent='Continue to secure checkout to verify payment. The PDF is delivered after successful payment in the same browser.';
+ }catch{/* Retain the existing editorial request link on failure. */}
+});
