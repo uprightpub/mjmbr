@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   link.textContent='Download PDF (MYR 15.00)';
   const note=link.parentElement.querySelector('.footnote')||link.nextElementSibling;
   if(note?.classList.contains('footnote'))note.textContent='Continue to secure checkout to verify payment. The PDF is delivered after successful payment in the same browser.';
+  if (!link.parentElement.querySelector('.paypal-payment-mark')) link.after(mjmbrPaymentMark());
  }catch{/* Retain the existing editorial request link on failure. */}
 });
 
@@ -59,4 +60,33 @@ document.addEventListener('DOMContentLoaded',async()=>{
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addAdminLink, {once:true});
   else addAdminLink();
+})();
+
+// Shared payment information. The article mark only appears after the existing paid-PDF allowlist check.
+
+  // A payment acceptance mark, not a security certification or endorsement.
+  function mjmbrPaymentMark(footer = false) {
+    const mark = document.createElement('div');
+    mark.className = 'paypal-payment-mark';
+    mark.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:.82rem;line-height:1.4;';
+    const image = document.createElement('img');
+    image.src = 'https://www.paypalobjects.com/webstatic/i/logo/rebrand/ppcom.svg';
+    image.alt = '';
+    image.width = 82;
+    image.height = 22;
+    image.referrerPolicy = 'no-referrer';
+    image.style.cssText = 'display:block;width:82px;height:auto;max-width:100%;object-fit:contain;background:#fff;padding:3px 5px;border-radius:3px;box-sizing:content-box;';
+    const label = document.createElement('span');
+    label.textContent = footer ? 'Secure payments via PayPal' : 'Secure checkout via PayPal';
+    mark.append(image, label);
+    return mark;
+  }
+
+(() => {
+  function addFooterPaymentMark() {
+    const footer = document.querySelector('footer .footer-identity');
+    if (footer && !footer.querySelector('.paypal-payment-mark')) footer.append(mjmbrPaymentMark(true));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',addFooterPaymentMark,{once:true});
+  else addFooterPaymentMark();
 })();
